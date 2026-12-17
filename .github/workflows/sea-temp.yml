@@ -1,4 +1,4 @@
-name: 更新即時海溫
+name: 更新即時海溫與天氣
 
 on:
   schedule:
@@ -7,6 +7,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: data-update
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -23,9 +27,16 @@ jobs:
           CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
         run: python scripts/fetch_sea_temp.py
 
-      - name: 有變動才提交 sea_temp.json
+      - name: 抓取氣象署即時天氣
+        continue-on-error: true   # 天氣抓不到也不影響海溫
+        env:
+          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
+        run: python scripts/fetch_weather.py
+
+      - name: 有變動才提交 sea_temp.json、weather.json
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add sea_temp.json
-          git diff --cached --quiet || (git commit -m "更新即時海溫" && git push)
+          [ -f weather.json ] && git add weather.json || true
+          git diff --cached --quiet || (git commit -m "更新即時海溫與天氣" && git pull --rebase && git push)
