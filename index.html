@@ -252,7 +252,7 @@ const RN=['普通','少見','稀有','傳說'];
 // {id:[價格, 品名, 類型]}；類型 0＝魚市中價、1＝同類魚市參考價、2＝另行查得的每公斤售價、3＝另行查得的每隻售價
 // 沒有列出的魚種沒有價格
 const PRICE={"tachiuo":[154.9,"（日本）白帶魚",0],"tachi2":[154.9,"（日本）白帶魚",0],"umazura":[189.9,"剝皮魚",0],"sawara":[218.5,"馬加",0],"saba":[67.2,"鯖魚",0],"kanpachi":[165.1,"紅魽",0],"aigo":[166.6,"象魚(臭肚)、象魚、臭肚",0],"aigo2":[166.6,"象魚(臭肚)、象魚、臭肚",0],"maruaji":[50.9,"硬尾",0],"otolithes":[258.1,"三牙",0],"arius":[18.1,"海鯰",0],"shigou":[197.4,"石狗公",0],"suzuki":[126.1,"七星鱸",0],"hedai":[224.0,"黃鍚鯛",0],"shiroguchi":[72.3,"白口",0],"kibire":[206.3,"赤翅",0],"kiguchi":[224.6,"黃花",0],"kisu":[185.1,"沙腸",0],"tsubame":[161.5,"午仔魚",0],"taiwankurodai":[209.5,"黑鯛",0],"kurodai":[333,"參考售價",2],"kurodai3":[209.5,"黑鯛",0],"kamasu":[64.6,"竹梭",0],"isaki":[185.1,"青筆、雞仔魚",0],"taimai":[920,"參考售價",2],"kotohiki":[136.3,"花身",0],"kinsen":[194.7,"變身苦",0],"gomafuedai":[197.8,"紅鰽、紅鰽海",0],"aobudai":[134.2,"青衣",0],"hiiragi":[66.0,"三角仔、金錢仔",0],"ikekatsuo":[161.8,"其他鰺類",1],"suma":[57.3,"煙仔虎、巴鰹、三點仔",0],"akame":[109.7,"金目鱸",0],"tamakai":[497.7,"龍膽石斑",0],"sugi":[265.4,"海鱺、黑魽",0],"shiira":[114.4,"暑魚",0],"takasago":[140.3,"黑尾冬",1],"gt":[161.8,"其他鰺類",1],"kosaba":[161.8,"其他鰺類",1],"hanaguro":[1174,"參考售價",2],"abudefduf":[1000,"參考售價",2],"kuromo":[895,"參考售價",2],"nibe":[817,"參考售價",2],"ishidai":[1167,"參考售價",2],"sanyo":[950,"參考售價",2],"nizadai":[380,"參考售價",2],"datsu":[20,"參考售價",3]};
-const PRICE_PERIOD='2026/11/11–12/10';
+let PRICE_PERIOD='2026/11/11–12/10';
 const priceNote=pr=>pr[2]===3?`參考售價每隻 ${pr[0]} 元`:pr[2]===2?`參考售價 ${pr[0]} 元/kg`:`依魚市「${pr[1]}」中價 ${pr[0]} 元/kg（${PRICE_PERIOD}）${pr[2]?'・同類參考價':''}`;
 const NT=v=>'NT$ '+Math.round(v).toLocaleString('zh-TW');
 // 同一種魚在不同釣點可能有不同星等：f.rs[釣點] = 0–3；f.r = 最常見的等級（圖鑑「全部」時顯示）
@@ -392,6 +392,12 @@ const liveOf=id=>{if(monthSel!=='now'||!LIVE.ok)return null;const o=LIVE.st[id];
 const tempOf=s=>{const v=liveOf(s.st);return v!=null?v:tempM(s.base)};
 (async()=>{try{const r=await fetch('sea_temp.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
  const t=new Date(j.updated);if(!(Date.now()-t<12*3600e3))return;LIVE.ok=true;LIVE.t=t;LIVE.st=j.stations||{};renderPanel()}catch(e){}})();
+// 即時魚價：同一資料夾裡的 fish_prices.json（由 GitHub Actions 每天更新，最近 30 天依交易量加權的魚市中價）。
+// 只更新依魚市行情的魚種（類型 0、1）；組員另行查得的參考售價（類型 2、3）不變。檔案不存在就用上面的價格。
+(async()=>{try{const r=await fetch('fish_prices.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json(),P=j.prices||{};let n=0;
+ for(const id in P){const pr=PRICE[id],v=Array.isArray(P[id])?P[id][0]:P[id];if(pr&&pr[2]<2&&Number.isFinite(v)&&v>0){pr[0]=v;n++}}
+ if(!n)return;const p=j.period||{},d=x=>String(x||'').replace(/-/g,'/');if(p.from&&p.to)PRICE_PERIOD=d(p.from)+'–'+d(p.to).slice(5);
+ renderPanel();renderShop();renderDex()}catch(e){}})();
 const curMonth=()=>monthSel==='now'?now.getMonth():+monthSel;
 const suit=(t,[a,b,c,d])=>t<=a||t>=d?0:t<b?(t-a)/(b-a):t<=c?1:(d-t)/(d-c);
 function probs(s){const t=tempOf(s),L=FISH.filter(f=>f.sp.includes(s.id)).map(f=>({f,b:RATE[s.id][f.id][0],w:RATE[s.id][f.id][0]*suit(t,f.t)}));let sum=L.reduce((a,b)=>a+b.w,0);
