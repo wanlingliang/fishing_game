@@ -1,30 +1,35 @@
-{
- "updated": "2026-12-17T11:48:38+08:00",
- "source": "中央氣象署 海象監測資料-48小時浮標站與潮位站海況監測資料（O-B0075-001）",
- "stations": {
-  "46714D": {
-   "avg24": 27.02,
-   "latest": 27.0,
-   "latest_time": "2026-12-17T11:00:00+08:00",
-   "n": 24
-  },
-  "C6F01": {
-   "avg24": 24.1,
-   "latest": 24.2,
-   "latest_time": "2026-12-17T08:00:00+08:00",
-   "n": 6
-  },
-  "46694A": {
-   "avg24": 21.57,
-   "latest": 21.4,
-   "latest_time": "2026-12-17T11:00:00+08:00",
-   "n": 24
-  },
-  "46699A": {
-   "avg24": 25.97,
-   "latest": 26.0,
-   "latest_time": "2026-12-17T11:00:00+08:00",
-   "n": 24
-  }
- }
-}
+name: 更新即時海溫
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # 每小時第 17 分（UTC），GitHub 排程可能延遲幾分鐘
+  workflow_dispatch:        # 可以在 Actions 頁面手動執行
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 抓取氣象署即時海溫
+        env:
+          CWA_API_KEY: ${{ secrets.CWA_API_KEY }}
+        run: python scripts/fetch_sea_temp.py
+
+      - name: 有變動才提交 sea_temp.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add sea_temp.json
+          git diff --cached --quiet || (git commit -m "更新即時海溫" && git pull --rebase && git push)
