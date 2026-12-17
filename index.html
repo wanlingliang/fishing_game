@@ -84,10 +84,12 @@ canvas#cv{display:block;width:100%;aspect-ratio:16/9;image-rendering:pixelated;b
   <p class="temp"><b id="pTemp">--</b><span>°C 表層海溫</span></p>
   <p class="sub" id="pSta" style="font-size:14px"></p>
   <label>季節 <select id="month"></select></label>
+  <label style="margin-top:8px">天氣 <select id="wx"></select></label>
+  <p class="sub" id="pWx" style="font-size:14px;margin:6px 0 10px"></p>
   <ul class="probs" id="probs"></ul>
   <div class="actions"><button class="btn" id="go">出發釣魚</button><button class="btn ghost" id="back" hidden>回地圖</button></div>
   <p class="note" id="bagLine" style="color:#d8e4ee;font-size:14px"></p>
-  <p class="note">洋流為示意：冬季畫黑潮支流與大陸沿岸流（在澎湖西南方交會），夏季畫南海海流。海溫來自中央氣象署「海象氣候統計」(C-B0050-001) 各測站的多年月平均；「本月」依今天日期在兩個月之間內插，有即時觀測（海象監測資料）時改用近 24 小時平均。魚種名單依海洋保育署「臺灣岸釣特色魚種分布圖」；各釣點的基礎出現機率與星等依出現紀錄統計，再乘上海溫適合度；偏好水溫、體長與長度–體重參數來自 FishBase（AquaMaps 模型估計）；可接受水溫範圍為推算，少數無資料的魚種為估計值。市價依農業部漁產品交易行情的魚市中價；魚市沒有行情的魚種採另行查得的參考售價。</p>
+  <p class="note">洋流為示意：冬季畫黑潮支流與大陸沿岸流（在澎湖西南方交會），夏季畫南海海流。海溫來自中央氣象署「海象氣候統計」(C-B0050-001) 各測站的多年月平均；「本月」依今天日期在兩個月之間內插，有即時觀測（海象監測資料）時改用近 24 小時平均。天氣畫面依中央氣象署「現在天氣觀測報告」各釣點附近的氣象站。魚種名單依海洋保育署「臺灣岸釣特色魚種分布圖」；各釣點的基礎出現機率與星等依出現紀錄統計，再乘上海溫適合度；偏好水溫、體長與長度–體重參數來自 FishBase（AquaMaps 模型估計）；可接受水溫範圍為推算，少數無資料的魚種為估計值。市價依農業部漁產品交易行情的魚市中價；魚市沒有行情的魚種採另行查得的參考售價。</p>
  </aside>
 </section>
 
@@ -398,6 +400,14 @@ const tempOf=s=>{const v=liveOf(s.st);return v!=null?v:tempM(s.base)};
  for(const id in P){const pr=PRICE[id],v=Array.isArray(P[id])?P[id][0]:P[id];if(pr&&pr[2]<2&&Number.isFinite(v)&&v>0){pr[0]=v;n++}}
  if(!n)return;const p=j.period||{},d=x=>String(x||'').replace(/-/g,'/');if(p.from&&p.to)PRICE_PERIOD=d(p.from)+'–'+d(p.to).slice(5);
  renderPanel();renderShop();renderDex()}catch(e){}})();
+// 即時天氣：同一資料夾裡的 weather.json（由 GitHub Actions 每小時抓中央氣象署「現在天氣觀測報告」O-A0003-001）。
+// 檔案不存在或超過 3 小時沒更新就不顯示天氣效果；下拉選單也可以手動切換天氣（展示用）。
+const WX={ok:false,t:null,sp:{}};let wxSel='live';
+const WXN={sun:'晴',cloud:'多雲',over:'陰',rain:'下雨',storm:'雷雨',fog:'起霧'};
+const wxKind=(w,pr)=>{w=String(w||'');const k=/雷/.test(w)?'storm':/雨|雪|冰|霰/.test(w)?'rain':/霧|靄|霾|沙/.test(w)?'fog':/陰/.test(w)?'over':/雲/.test(w)?'cloud':/晴/.test(w)?'sun':null;return k};
+const wxOf=s=>wxSel!=='live'?wxSel:WX.ok&&WX.sp[s.id]?WX.sp[s.id].kind:null;
+(async()=>{try{const r=await fetch('weather.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();const t=new Date(j.updated);if(!(Date.now()-t<3*3600e3))return;
+ for(const id in j.spots||{}){const o=j.spots[id];const k=wxKind(o.weather,+o.precip);if(k)WX.sp[id]=Object.assign({kind:k},o)}WX.ok=true;WX.t=t;renderPanel()}catch(e){}})();
 const curMonth=()=>monthSel==='now'?now.getMonth():+monthSel;
 const suit=(t,[a,b,c,d])=>t<=a||t>=d?0:t<b?(t-a)/(b-a):t<=c?1:(d-t)/(d-c);
 function probs(s){const t=tempOf(s),L=FISH.filter(f=>f.sp.includes(s.id)).map(f=>({f,b:RATE[s.id][f.id][0],w:RATE[s.id][f.id][0]*suit(t,f.t)}));let sum=L.reduce((a,b)=>a+b.w,0);
@@ -459,12 +469,16 @@ function deco(s,t){const H0=78;
   for(let x=150;x<230;x+=2)if((x+Math.floor(t*5))%10<4)R(x,H0+3,2,1,'#e8f6f8');R(150,H0+4,80,1,'#5a6a6e')}
  if(s.deco==='mount'){for(let x=0;x<220;x++){const h=Math.round(28+16*Math.sin(x*.035+1)+8*Math.sin(x*.11));R(x,H0-h,1,h,'#3f6f4a');const h2=Math.round(h*.55+4*Math.sin(x*.2));R(x,H0-h2,1,h2,'#2f5a3c')}}
 }
-function drawFish(t){const s=G.spot,H0=78;
- for(let i=0;i<6;i++)R(0,i*13,320,13,mix(s.sky[0],s.sky[1],i/5));
- R(244,16,12,12,'#fff2b8');R(242,18,16,8,'#fff2b8');
- for(let i=0;i<3;i++){const cx=((i*120+t*4)%380)-40,cy=14+i*9;R(cx,cy,26,5,'#ffffff');R(cx+6,cy-3,12,3,'#ffffff')}
+function drawFish(t){const s=G.spot,H0=78,wx=wxOf(s),dk={over:.45,rain:.55,storm:.72,fog:.25}[wx]||0,gy=wx==='storm'?'#2c3442':'#8a949e';
+ for(let i=0;i<6;i++)R(0,i*13,320,13,mix(mix(s.sky[0],s.sky[1],i/5),gy,dk));
+ if(!dk||wx==='fog'){const sc=wx==='fog'?'#e8ecee':'#fff2b8';R(244,16,12,12,sc);R(242,18,16,8,sc);
+  if(wx==='sun'){R(240,14,20,16,'rgba(255,242,184,.25)');for(let k=0;k<8;k++){const a=k*Math.PI/4+t*.4,r=13+(Math.floor(t*3+k)%2);R(250+Math.cos(a)*r-1,22+Math.sin(a)*r-1,2,2,'#ffe27a')}}}
+ const nc=wx==='sun'?1:wx==='cloud'?6:dk&&wx!=='fog'?0:3;
+ for(let i=0;i<nc;i++){const cx=((i*67+t*4*(1+i%3*.3))%380)-40,cy=10+(i*9)%30;R(cx,cy,26,5,'#ffffff');R(cx+6,cy-3,12,3,'#ffffff');if(wx==='cloud')R(cx+3,cy+5,20,2,'#dfe6ec')}
+ if(dk&&wx!=='fog'){const c1=mix(gy,'#ffffff',wx==='storm'?.08:.25),c2=mix(gy,'#000000',.15);for(let x=0;x<320;x++){const h=12+Math.round(5*Math.sin(x*.05+t*.3)+3*Math.sin(x*.13));R(x,0,1,h,c1);R(x,h-2,1,2,c2)}
+  for(let i=0;i<4;i++){const cx=((i*95+t*6)%400)-60;R(cx,16+i%2*6,40,6,c1);R(cx+8,13+i%2*6,22,3,c1)}}
  deco(s,t);
- for(let i=0;i<9;i++)R(0,H0+i*12,320,12,mix(s.sea[0],s.sea[1],i/8));
+ for(let i=0;i<9;i++)R(0,H0+i*12,320,12,mix(mix(s.sea[0],s.sea[1],i/8),'#2e3a46',dk*.5));
  for(let r=82;r<180;r+=7){const dir=(r/7|0)%2?1:-1;for(let i=0;i<7;i++){const x=((i*53+t*12*dir+r*3)%360+360)%360-20;R(x,r,6,1,mix(s.sea[0],'#ffffff',.25))}}
  const by=Math.round(Math.sin(t*1.5)*1.5);
  for(let y=0;y<11;y++)R(14+y*1.2,96+y+by,82-y*2.4,1,y<2?'#c8894f':'#8a5a3a');
@@ -479,6 +493,9 @@ function drawFish(t){const s=G.spot,H0=78;
   if(reel){for(let i=0;i<5;i++)R(bx-6+hash(i,Math.floor(t*12),3)%13,byy-1-hash(i,Math.floor(t*12),5)%4,2,1,'#ffffff');R(bx-5,byy+3,11,3,'rgba(6,19,30,.5)')}
   else{R(bx-1,byy-3,3,3,'#ff4a3a');R(bx-1,byy,3,2,'#ffffff');if(G.state==='bite')for(let i=0;i<4;i++)R(bx-6+i*4,byy+2,2,1,'#ffffff')}}
  if(G.state==='bite'){R(52,48+by,12,14,'#ffffff');R(51,49+by,14,12,'#ffffff');R(57,51+by,2,6,'#e03a2a');R(57,58+by,2,2,'#e03a2a');R(56,62+by,3,2,'#ffffff')}
+ if(wx==='rain'||wx==='storm'){const n=wx==='storm'?150:90;for(let i=0;i<n;i++){const sp=170+hash(i,2,9)%90,y=((hash(i,1,5)%200)+t*sp)%200-12,x=((hash(i,0,3)%380)+t*sp*.25)%380-30;R(x,y,1,4,'rgba(210,226,238,.65)');if(i%3===0){const f=Math.floor(t*5+i);R(hash(i,f,7)%320,H0+4+hash(i,f,11)%96,3,1,'rgba(230,240,248,.6)')}}}
+ if(wx==='storm'){const ph=t%7;if(ph<.1||(ph>.18&&ph<.26)){X.fillStyle='rgba(235,240,255,.5)';X.fillRect(0,0,320,180);let bx=190+Math.floor(t/7)%5*20,y0=0;while(y0<H0-6){const nx=bx+(hash(y0,Math.floor(t/7),4)%11)-5;pline(bx,y0,nx,y0+8,'#fffbe0');bx=nx;y0+=8}}}
+ if(wx==='fog'){for(let i=0;i<6;i++){X.fillStyle='rgba(226,232,236,.22)';X.fillRect(0,22+i*13+Math.round(Math.sin(t*.4+i)*3),320,11)}X.fillStyle='rgba(220,228,234,.18)';X.fillRect(0,0,320,120)}
  if(reel)drawMeter(t);
 }
 function drawMeter(t){const x=284,y=16,h=148;R(x-2,y-2,24,h+4,'#06131e');R(x,y,20,h,'#0e2a3e');
@@ -552,7 +569,7 @@ function setSound(on){SND.on=on;try{localStorage.setItem('twfish-sound',on?'1':'
  $('#tSound').textContent=on?'音效：開':'音效：關';$('#tSound').setAttribute('aria-pressed',on)}
 function audioTick(dt){if(!SND.ctx)return;const v=!SND.on||document.hidden?0:G.scene==='fish'?.6:.25;
  if(v!==SND.vol){SND.vol=v;try{SND.master.gain.setTargetAtTime(v,SND.ctx.currentTime,.4)}catch(e){}}
- if(v>0&&G.scene==='fish'){SND.next-=dt;if(SND.next<=0){gull();SND.next=4+Math.random()*7}}}
+ if(v>0&&G.scene==='fish'){SND.next-=dt;if(SND.next<=0){if(!['rain','storm'].includes(wxOf(G.spot)))gull();SND.next=4+Math.random()*7}}}
 $('#tSound').onclick=()=>setSound(!SND.on);
 // 上次有開音效：等第一次點擊頁面時再啟動（瀏覽器規定要使用者操作後才能出聲）
 addEventListener('pointerdown',()=>{if(SND.on){if(audioInit())try{SND.ctx.resume()}catch(e){}}},{once:true});
@@ -574,11 +591,18 @@ addEventListener('keyup',e=>{if(e.code==='Space')G.hold=false});
 /* ---------- panel ---------- */
 const sel=$('#month');sel.innerHTML=`<option value="now">本月（${NAMES[now.getMonth()]}，依日期內插）</option>`+NAMES.map((n,i)=>`<option value="${i}">${n}平均</option>`).join('');
 sel.onchange=()=>{monthSel=sel.value;renderPanel()};
-function renderPanel(){const s=G.spot;$('#pName').textContent=s.name;$('#pSub').textContent=s.sub;$('#pTemp').textContent=tempOf(s).toFixed(1);const S=s.S,mi=curMonth();const lv=liveOf(s.st);if(lv!=null){const d=Math.round((lv-tempM(s.base))*10)/10,hh=LIVE.t.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+function renderPanel(){const s=G.spot;renderWx();$('#pName').textContent=s.name;$('#pSub').textContent=s.sub;$('#pTemp').textContent=tempOf(s).toFixed(1);const S=s.S,mi=curMonth();const lv=liveOf(s.st);if(lv!=null){const d=Math.round((lv-tempM(s.base))*10)/10,hh=LIVE.t.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
   $('#pSta').textContent=`${S.name}・即時觀測（近 24 小時平均，${hh} 更新）｜${d===0?'與':'比'}${NAMES[mi]}歷年平均${d>0?'高 '+d+'°C':d<0?'低 '+(-d)+'°C':'相同'}`}
  else $('#pSta').textContent=`${S.name}・${S.y0}–${S.y1} 年月平均｜${NAMES[mi]}歷年最低 ${S.min[mi]}°C、最高 ${S.max[mi]}°C`;
  const L=probs(s),shown=L.filter(o=>o.p>=.005),hid=L.length-shown.length;
  $('#probs').innerHTML=shown.map(o=>`<li><span>${DEX[o.f.id]?esc(o.f.n):'？？？'} <span class="st">${'★'.repeat(o.f.rs[s.id]+1)}</span></span><span class="bar"><i style="width:${(o.p*100).toFixed(1)}%"></i></span><span class="pc">${(o.p*100).toFixed(o.p<.1?1:0)}%</span></li>`).join('')+(hid?`<li style="grid-template-columns:1fr;color:#8aa2b6">另有 ${hid} 種在這個水溫下不會出現</li>`:'')}
+const wxs=$('#wx');wxs.innerHTML='<option value="live">即時（依附近氣象站）</option>'+Object.entries(WXN).map(([k,n])=>`<option value="${k}">${n}（手動）</option>`).join('');
+wxs.onchange=()=>{wxSel=wxs.value;renderPanel()};
+function renderWx(){const s=G.spot,o=WX.sp[s.id],el=$('#pWx');
+ if(wxSel!=='live'){el.textContent=`天氣：手動設定為「${WXN[wxSel]}」（展示用，不是實際觀測）`;return}
+ if(!WX.ok||!o){el.textContent='天氣：目前沒有即時觀測資料';return}
+ const tm=o.time?new Date(o.time).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
+ el.textContent=`天氣：${o.weather&&o.weather!=='-99'?o.weather:WXN[o.kind]}${Number.isFinite(+o.temp)&&o.temp!==null?`，氣溫 ${(+o.temp).toFixed(1)}°C`:''}（${o.station||''}站${tm?' '+tm:''} 觀測）`}
 $('#go').onclick=()=>{G.scene='fish';G.state='idle';$('#go').hidden=true;$('#back').hidden=false;hint('點擊畫面或按空白鍵拋竿。');cv.focus()};
 $('#back').onclick=()=>{G.scene='map';G.state='idle';G.hold=false;$('#go').hidden=false;$('#back').hidden=true;hint('點選地圖上的魚場旗子。')};
 
