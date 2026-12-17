@@ -1,0 +1,36 @@
+name: 更新魚市價格
+
+on:
+  schedule:
+    - cron: "43 14 * * *"   # 每天台灣時間 22:43（UTC 14:43），當天行情公布之後
+  workflow_dispatch:         # 可以在 Actions 頁面手動執行
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-update        # 跟即時海溫共用，避免兩個同時提交互相衝突
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 抓取農業部漁產品交易行情
+        run: python scripts/fetch_fish_prices.py
+
+      - name: 有變動才提交 fish_prices.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          [ -f fish_prices.json ] || exit 0
+          git add fish_prices.json
+          git diff --cached --quiet && exit 0
+          git commit -m "更新魚市價格"
+          git pull --rebase && git push
