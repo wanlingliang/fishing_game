@@ -8,9 +8,9 @@ fetch_fish_prices.py — 每天抓農業部「漁產品交易行情」，更新�
 只更新「依魚市行情」的魚種（下面 MARKET 對照表裡的 37 種，其中 3 種用「其他鰺類」當同類參考價）。
 組員自己查到的參考售價（黑毛、石鯛、厚殼仔……共 10 種）不在這裡，遊戲裡維持原本的價格。
 
-計算方式：最近 30 天（昨天往前 30 天）、依交易量加權平均的中價（元/公斤）。
-API 一次最多回傳約 1 萬筆（大約兩週），所以會用 $skip 往前翻頁到湊滿 30 天。
-期間內成交紀錄少於 MIN_RECORDS 筆的魚種不輸出，遊戲會沿用原本的價格。
+計算方式：每種魚取「最近一個有成交的交易日」的中價；同一天有多個魚市成交時，依交易量加權平均（元/公斤）。
+不是每種魚每天都有成交，所以最多往前找 LOOKBACK 天；這段期間都沒有成交的魚種不輸出，遊戲會沿用原本的價格。
+API 一次最多回傳約 1 萬筆（大約兩週），所以會用 $skip 往前翻頁。
 
 本機測試（Windows 請用 py 啟動）：
     py scripts/fetch_fish_prices.py
@@ -31,8 +31,7 @@ from datetime import date, datetime, timedelta, timezone
 
 API = "https://data.moa.gov.tw/Service/OpenData/FromM/AquaticTransData.aspx"
 TW = timezone(timedelta(hours=8))
-DAYS = 30
-MIN_RECORDS = 3
+LOOKBACK = 30
 MAX_PAGES = 8
 
 # 遊戲魚種 id → 魚市「魚貨名稱」（要完全相同才算，冷凍、加工品不會被算進來）
@@ -180,7 +179,7 @@ def main():
     args = ap.parse_args()
 
     today = datetime.now(TW).date()
-    start, end = today - timedelta(days=DAYS), today - timedelta(days=1)
+    start, end = today - timedelta(days=LOOKBACK), today
 
     if args.file:
         with open(args.file, encoding="utf-8-sig") as f:
@@ -209,39 +208,43 @@ def main():
         print("期間內沒有資料，這次不更新")
         sys.exit(0)
 
-    agg = defaultdict(lambda: [0.0, 0.0, 0])  # 名稱 → [總量, 中價×量, 筆數]
+    # 名稱 → 日期 → [總量, 中價×量, 筆數]
+    agg = defaultdict(lambda: defaultdict(lambda: [0.0, 0.0, 0]))
     for r in rows:
         name = str(pick(r, "name") or "").strip()
+        d = to_date(pick(r, "date"))
         vol, mid = num(pick(r, "volume")), num(pick(r, "mid"))
-        if name and vol and mid and vol > 0 and mid > 0:
-            a = agg[name]
+        if name and d and vol and mid and vol > 0 and mid > 0:
+            a = agg[name][d]
             a[0] += vol
             a[1] += mid * vol
             a[2] += 1
 
     prices, missing = {}, []
     for fid, names in MARKET.items():
-        vol = sum(agg[n][0] for n in names if n in agg)
-        cnt = sum(agg[n][2] for n in names if n in agg)
-        if cnt < MIN_RECORDS or vol <= 0:
+        days = {d for n in names if n in agg for d in agg[n]}
+        if not days:
             missing.append(fid)
             continue
-        prices[fid] = [round(sum(agg[n][1] for n in names if n in agg) / vol, 1), round(vol, 1), cnt]
+        last = max(days)
+        hit = [agg[n][last] for n in names if n in agg and last in agg[n]]
+        vol, val, cnt = sum(h[0] for h in hit), sum(h[1] for h in hit), sum(h[2] for h in hit)
+        prices[fid] = [round(val / vol, 1), round(vol, 1), cnt, last.isoformat()]
 
-    d0 = min(dates) if dates else start
     d1 = max(dates) if dates else end
     out = {
         "source": "農業部漁業署 漁產品交易行情",
         "updated": datetime.now(TW).isoformat(timespec="minutes"),
-        "period": {"from": d0.isoformat(), "to": d1.isoformat(), "trading_days": len(dates)},
-        "unit": "元/公斤，依交易量加權平均中價；每筆為 [價格, 總交易量 kg, 紀錄筆數]",
+        "latest_trading_day": d1.isoformat(),
+        "unit": "元/公斤；每筆為 [最近交易日的中價（多個魚市依交易量加權）, 當日交易量 kg, 當日紀錄筆數, 交易日期]",
         "prices": prices,
         "missing": missing,
     }
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
-    print(f"更新 {len(prices)} 種；資料不足沿用原價 {len(missing)} 種：{'、'.join(missing) or '無'}")
-    print(f"期間 {d0} ~ {d1}，{len(dates)} 個交易日")
+    print(f"更新 {len(prices)} 種；{LOOKBACK} 天內都沒有成交、沿用原價 {len(missing)} 種：{'、'.join(missing) or '無'}")
+    for fid, v in prices.items():
+        print(f"  {fid:<14}{v[0]:>8.1f} 元/kg  {v[3]}（{v[2]} 筆）")
 
 
 if __name__ == "__main__":
