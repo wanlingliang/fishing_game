@@ -8,7 +8,8 @@ fetch_fish_prices.py — 每天抓農業部「漁產品交易行情」，更新�
 只更新「依魚市行情」的魚種（下面 MARKET 對照表裡的 37 種，其中 3 種用「其他鰺類」當同類參考價）。
 組員自己查到的參考售價（黑毛、石鯛、厚殼仔……共 10 種）不在這裡，遊戲裡維持原本的價格。
 
-計算方式：最近 30 天、依交易量加權平均的中價（元/公斤）。
+計算方式：最近 30 天（昨天往前 30 天）、依交易量加權平均的中價（元/公斤）。
+API 一次最多回傳約 1 萬筆（大約兩週），所以會用 $skip 往前翻頁到湊滿 30 天。
 期間內成交紀錄少於 MIN_RECORDS 筆的魚種不輸出，遊戲會沿用原本的價格。
 
 本機測試（Windows 請用 py 啟動）：
@@ -32,6 +33,7 @@ API = "https://data.moa.gov.tw/Service/OpenData/FromM/AquaticTransData.aspx"
 TW = timezone(timedelta(hours=8))
 DAYS = 30
 MIN_RECORDS = 3
+MAX_PAGES = 8
 
 # 遊戲魚種 id → 魚市「魚貨名稱」（要完全相同才算，冷凍、加工品不會被算進來）
 # 這份對照是人工核對過的，跟遊戲裡原本的價格表一致
@@ -132,16 +134,12 @@ def parse(text):
     return data
 
 
-def fetch(start, end):
-    params = {"IsTransData": 1, "UnitId": "039", "Start_time": roc(start), "End_time": roc(end)}
-    url = API + "?" + urllib.parse.urlencode(params)
-    print("連線：" + url)
+def get(url, ctx):
     req = urllib.request.Request(url, headers={"User-Agent": "twfish-price-bot/1.0"})
-    ctx = ssl.create_default_context()
     for attempt in range(3):
         try:
             with urllib.request.urlopen(req, timeout=180, context=ctx) as r:
-                return parse(r.read().decode("utf-8-sig"))
+                return parse(r.read().decode("utf-8-sig")), ctx
         except ssl.SSLError as e:
             # 政府網站偶爾缺中繼憑證；這是公開、唯讀的行情資料，改用不驗證憑證的連線再試
             print(f"SSL 憑證錯誤（{e}），改用不驗證憑證的連線重試")
@@ -149,7 +147,30 @@ def fetch(start, end):
         except Exception as e:
             print(f"第 {attempt + 1} 次失敗：{e}")
             time.sleep(5)
-    return None
+    return None, ctx
+
+
+def fetch(start, end):
+    """這個 API 會忽略日期參數，每次只回傳最新的一批（約 1 萬筆、兩週左右），
+    要用 $skip 往前翻頁，翻到比 start 更早的日期為止。"""
+    ctx = ssl.create_default_context()
+    records, skip = [], 0
+    for page in range(MAX_PAGES):
+        params = {"IsTransData": 1, "UnitId": "039", "$skip": skip}
+        url = API + "?" + urllib.parse.urlencode(params, safe="$")
+        print(f"第 {page + 1} 頁：{url}")
+        data, ctx = get(url, ctx)
+        if data is None:
+            return records or None
+        if not data:
+            break
+        records.extend(data)
+        oldest = min((d for d in (to_date(pick(r, "date")) for r in data) if d), default=None)
+        print(f"  {len(data)} 筆，最早到 {oldest}")
+        if oldest is None or oldest < start:
+            break
+        skip += len(data)
+    return records
 
 
 def main():
