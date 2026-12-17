@@ -260,37 +260,109 @@ FISH.forEach(f=>{f.rs={};f.sp.forEach(k=>f.rs[k]=RATE[k][f.id][1]-1);f.r=Math.mi
 
 /* ---------- sprites ---------- */
 function buildSprite(f){
- const S=SHAPES[f.sh],W=48,H=30,cy=16,g=Array.from({length:H},()=>Array(W).fill(null));
+ const S=Object.assign({},SHAPES[f.sh],f.so||{}),W=48,H=36,cy=19,g=Array.from({length:H},()=>Array(W).fill(null)),pats=(f.pat||'').split('+'),tc=f.tc||f.c[2];
  const set=(x,y,c)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&x<W&&y>=0&&y<H)g[y][x]=c};
  const[top,belly,fin]=f.c,mid=mix(top,belly,.45),x0=S.bill?10:2,xb=S.tail==='point'?W-2:Math.round(W*.76);
- const half=S.h*24,ped=Math.max(1.2,half*.2);
- const hAt=x=>{const u=(x-x0)/(xb-x0);if(u<0||u>1)return-1;const s=u<S.pk?u/S.pk*.5:.5+(u-S.pk)/(1-S.pk)*.5;let h=half*Math.pow(Math.sin(Math.PI*s),S.p);if(S.tail!=='point'&&u>.5)h=Math.max(h,ped);return Math.max(h,.6)};
+ const half=S.h*24,ped=Math.max(1.2,half*(S.ped||.2));
+ const hAt=x=>{const u=(x-x0)/(xb-x0);if(u<0||u>1)return-1;const s=u<S.pk?u/S.pk*.5:.5+(u-S.pk)/(1-S.pk)*.5;let h=half*Math.pow(Math.sin(Math.PI*s),u<S.pk&&S.pf?S.pf:S.p);if(S.tail!=='point'&&u>.5)h=Math.max(h,ped);return Math.max(h,.6)};
  const[d0,d1,dh]=S.dors,da=x0+d0*(xb-x0),db=x0+d1*(xb-x0);
- for(let x=Math.round(da);x<=db;x++){const w=(x-da)/((db-da)||1),ht=S.arch?Math.sin(Math.PI*Math.min(1,w*1.08+.05))*dh*24:dh*24*Math.pow(1-w,.6)+.6,yt=Math.round(cy-hAt(x));for(let k=1;k<=Math.round(ht);k++)set(x,yt-k,fin)}
- if(S.tail!=='point'){for(let x=Math.round(x0+.58*(xb-x0));x<=x0+.72*(xb-x0);x++){const yb=Math.round(cy+hAt(x));set(x,yb+1,fin);if(x<x0+.65*(xb-x0))set(x,yb+2,fin)}
-  const th=S.tailH*24;for(let x=xb+1;x<W-1;x++){const v=(x-xb)/(W-2-xb);let o,i=0;if(S.tail==='fork'){o=ped+(th-ped)*v;i=v>.45?th*.85*(v-.45)/.55:0}else if(S.tail==='lunate'){o=ped+(th-ped)*Math.pow(v,.55);i=th*.9*Math.pow(v,2.2)}else o=ped+(th-ped)*Math.sin(v*Math.PI*.55);
-   for(let dy=-Math.round(o);dy<=Math.round(o);dy++)if(i<1||Math.abs(dy)>=Math.round(i))set(x,cy+dy,fin)}}
+ for(let x=Math.round(da);x<=db;x++){const w=(x-da)/((db-da)||1),ht=S.arch?Math.sin(Math.PI*Math.min(1,w*1.08+.05))*dh*24:dh*24*Math.pow(1-w,S.dpow||.6)+.6,yt=Math.round(cy-hAt(x));let hh=Math.round(ht);if(S.spiny&&x%2)hh=Math.max(1,Math.round(ht*.55));for(let k=1;k<=hh;k++)set(x+Math.round(k*(S.rake||0)),yt-k,f.dc||fin)}
+ const fin2=(a,b,hh,below)=>{const fa=x0+a*(xb-x0),fb=x0+b*(xb-x0);for(let x=Math.round(fa);x<=fb;x++){const w=(x-fa)/((fb-fa)||1),ht=hh*24*Math.pow(1-w,.5)+.6,h=hAt(x);for(let k=1;k<=Math.round(ht);k++)set(x+Math.round(k*(S.rake||0)),below?Math.round(cy+h)+k:Math.round(cy-h)-k,below?fin:(f.dc||fin))}};
+ if(S.d2)fin2(...S.d2,false);
+ if(S.anal)fin2(...S.anal,true);
+ if(S.finlets)for(let x=Math.round(x0+.8*(xb-x0));x<xb;x+=2){const h=hAt(x);set(x,Math.round(cy-h)-1,fin);set(x,Math.round(cy+h)+1,fin)}
+ if(S.tail!=='point'){if(!S.anal)for(let x=Math.round(x0+.58*(xb-x0));x<=x0+.72*(xb-x0);x++){const yb=Math.round(cy+hAt(x));set(x,yb+1,fin);if(x<x0+.65*(xb-x0))set(x,yb+2,fin)}
+  const th=S.tailH*24;for(let x=xb+1;x<W-1;x++){const v=(x-xb)/(W-2-xb);let o,i=0;if(S.tail==='fork'){o=ped+(th-ped)*v;i=v>.45?th*.85*(v-.45)/.55:0}else if(S.tail==='lunate'){o=ped+(th-ped)*Math.pow(v,.55);i=th*.9*Math.pow(v,2.2)}else if(S.tail==='emarg'){o=ped+(th-ped)*Math.pow(v,.7);i=v>.75?th*.35*(v-.75)/.25:0}else if(S.tail==='spear')o=v<.8?ped+(th-ped)*(v/.8):th*(1-.45*(v-.8)/.2);else o=ped+(th-ped)*Math.sin(v*Math.PI*.55);
+   for(let dy=-Math.round(o);dy<=Math.round(o);dy++)if(i<1||Math.abs(dy)>=Math.round(i)){let col=tc;if(f.tsc&&(hash(x,dy+40,9)>>>7)%4===0)col=f.tsc;if(f.tstr&&Math.abs(dy)%3===1&&v>.2)col=f.tstr;if(f.tlo&&dy>0&&v>.3)col=f.tlo;if(f.tt&&v>.72&&Math.abs(dy)>=o*.5)col=f.tt;set(x,cy+dy,col)}}}
  for(let x=x0;x<=xb;x++){const h=hAt(x);if(h<0)continue;for(let y=Math.round(cy-h);y<=Math.round(cy+h);y++){const r=(y-cy)/h;let c=r<-.2?top:r<.3?mid:belly;
-  if(f.pat==='stripesV'&&(x-x0)%6<2&&r<.25)c=shade(c,.28);
-  if(f.pat==='stripesH'&&r>-.08&&r<.14)c=fin;
-  if(f.pat==='bars'&&(x-x0)%7<2&&r<.8)c=mix(c,'#141414',.75);
-  if(f.pat==='lines'&&[-.55,-.12,.32].some(v=>Math.abs(r-v)<.1))c=shade(top,.55);
-  if(f.pat==='spots'&&hash(x,y,7)%6===0&&r<.6)c=shade(top,.4);
-  if(f.pat==='dots'&&hash(x,y,3)%7===0&&r<.5)c=fin;
+  const has=k=>pats.includes(k),u=(x-x0)/(xb-x0);
+  if(has('stripesV')&&(x-x0)%6<2&&r<.25)c=shade(c,.28);
+  if(has('stripesH')&&r>-.08&&r<.14)c=fin;
+  if(has('bars')){const nb=f.nb||0;const on=nb?Array.from({length:nb},(_,k)=>.2+k*(.66/(nb-1))).some(v=>Math.abs(u-v)<.03):(x-x0)%7<2;if(on&&r<(nb?.9:.8))c=mix(c,'#141414',.8)}
+  if(has('waves')&&r<-.15&&(x+Math.round(1.6*Math.sin(y*1.4)))%4===0)c=shade(top,.5);
+  if(has('lines')&&[-.55,-.12,.32].some(v=>Math.abs(r-v)<.1))c=shade(top,.55);
+  if(has('spots')&&hash(x,y,7)%6===0&&r<.6)c=shade(top,.4);
+  if(has('dots')&&hash(x,y,3)%7===0&&r<.5)c=fin;
+  if(has('blot')){const bx=Math.floor(x/3),yy=y+(bx%2),by=Math.floor(yy/3);if(hash(bx,by,11)%(f.bd||3)===0&&x%3<2&&yy%3<2&&r<(f.br||.85))c=f.spc||shade(top,.55)}
+  if(has('maze')&&Math.sin(x*1.2+y*.7)+Math.sin(y*1.4-x*.5)>1.0&&r<.8)c=f.spc||shade(c,.45);
+  if(has('dash')&&u>.2&&u<.97&&(f.dr||[-.7,-.45,-.2]).some((v,k)=>y===Math.round(cy+v*h)&&(x+k*2)%5<3))c=f.spc||shade(top,.6);
+  if(has('vlines')&&(x-x0)%4===0&&u>.25&&r>-.75&&r<.55)c=f.spc;
+  if(has('speck')&&hash(x,y,5)%9===0&&r<.6)c=f.spc;
+  if(f.bands)for(const[b0,b1,bc]of f.bands)if(r>=b0&&r<b1)c=bc;
+  if(f.rows)for(const Q of f.rows)for(let k=0;k<Q.n;k++){const ux=x0+(Q.x0+(Q.x1-Q.x0)*k/Math.max(1,Q.n-1))*(xb-x0);if(Math.hypot(x-ux,y-(cy+Q.r*h))<=Q.s)c=Q.col}
+  if(f.fc&&u<.23&&(x+y)%3===0&&r>-.7&&r<.7)c=f.fc;
   if(r<-.85)c=mix(c,'#ffffff',.18);set(x,y,c)}}
+ if(f.gs){const qx=Math.round(x0+.19*(xb-x0)),qy=Math.round(cy-hAt(qx)*.45);for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]])set(qx+a,qy+b,f.gs)}
+ if(f.ps){set(xb-1,cy,f.ps);set(xb,cy,f.ps)}
  const gx=Math.round(x0+.2*(xb-x0)),gh=hAt(gx);for(let y=Math.round(cy-gh*.55);y<=cy+gh*.55;y++)if(g[y]&&g[y][gx])g[y][gx]=shade(g[y][gx],.22);
  if(S.wing){const a=x0+(xb-x0)*.2,b=x0+(xb-x0)*.62,wc=mix(fin,'#ffffff',.2);for(let x=Math.round(a);x<=b;x++){const w=(x-a)/(b-a),up=Math.round(10*(1-w)+2);for(let k=0;k<up;k++)set(x+Math.round(k*.4),cy-1-k+Math.round(w*3),wc)}}
- else{const px=Math.round(x0+.24*(xb-x0));for(let i=0;i<4;i++)for(let j=0;j<=Math.min(i,2);j++)set(px+i,cy+1+j,shade(fin,.1))}
+ else{const px=Math.round(x0+.24*(xb-x0));for(let i=0;i<4;i++)for(let j=0;j<=Math.min(i,2);j++)set(px+i,cy+1+j,f.pc||shade(fin,.1))}
+ if(S.pelv){const vx=Math.round(x0+S.pelv*(xb-x0)),vy=Math.round(cy+hAt(vx));for(let i=1;i<=4;i++)for(let j=0;j<=(i<3?1:0);j++)set(vx+Math.round(i*(S.rake||.5))+j,vy+i,f.pvc||fin)}
  if(S.bill){const bc=shade(top,.15);for(let x=1;x<x0;x++)set(x,cy-1,bc);for(let x=5;x<x0;x++)set(x,cy,bc)}
+ if(f.jaw){set(x0-1,cy+1,belly);set(x0-1,cy+2,belly);set(x0,cy+2,belly);set(x0-2,cy+1,belly)}
+ if(f.mu){set(x0-1,cy-1,mid);set(x0-2,cy-2,mid);set(x0-1,cy-2,mid)}
  const out=shade(top,.6),o=g.map(r=>r.slice());
  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(!g[y][x]&&[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>g[y+b]&&g[y+b][x+a]))o[y][x]=out;
- const ex=Math.round(x0+(S.sh==='dolphin'?.07:.11)*(xb-x0)),ey=Math.round(cy-hAt(ex)*.38);
- o[ey][ex]='#111';o[ey][ex+1]='#ffffff';if(half>4){o[ey+1][ex]='#ffffff';o[ey+1][ex+1]='#ffffff'}
+ const ex=Math.round(x0+(f.sh==='dolphin'?.07:.11)*(xb-x0)),ey=Math.round(cy-hAt(ex)*.38),ew=f.er||'#ffffff';
+ if(f.eb){const bc=f.ebc||shade(top,.45);for(let y=Math.round(cy-hAt(ex+4));y<=cy;y++){const xx=ex+4-Math.round((y-(cy-hAt(ex+4)))*.5);for(const d of[0,1])if(o[y]&&o[y][xx+d]&&o[y][xx+d]!==out)o[y][xx+d]=bc}}
+ if(f.fil){const fx=Math.round(x0+.24*(xb-x0)),fy=Math.round(cy+hAt(fx));for(let i=1;i<=5;i++)if(o[fy+i])o[fy+i][fx+Math.round(i*.6)]=f.fil}
+ if(f.ebig){for(let a=-1;a<=2;a++)for(let b=-1;b<=2;b++)if(o[ey+b]&&Math.abs(a-.5)+Math.abs(b-.5)<3)o[ey+b][ex+a]=ew;o[ey][ex]='#111';o[ey][ex+1]='#111';o[ey+1][ex]='#111';o[ey+1][ex+1]='#111'}
+ else{o[ey][ex]='#111';o[ey][ex+1]=ew;if(half>4){o[ey+1][ex]=ew;o[ey+1][ex+1]=ew}}
  if(S.barb)[[-1,2],[-2,3],[-3,4],[0,3],[0,4],[1,5]].forEach(([a,b])=>{if(o[cy+b])o[cy+b][x0+a]=out});
- o[cy+1][x0]=out;if(S.sh==='grouper')for(let i=1;i<4;i++)o[cy+1][x0+i]=out;
+ if(f.mu)[[0,-1],[1,0],[2,0],[3,1]].forEach(([a,b])=>{o[cy+b][x0+a]=out});else if(f.jaw)[[-1,0],[0,0],[1,1],[2,1]].forEach(([a,b])=>{o[cy+b][x0+a]=out});else o[cy+1][x0]=out;if(S.sh==='grouper')for(let i=1;i<4;i++)o[cy+1][x0+i]=out;
  const mk=sil=>{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');for(let y=0;y<H;y++)for(let i=0;i<W;i++)if(o[y][i]){x.fillStyle=sil?'#0a1724':o[y][i];x.fillRect(i,y,1,1)}return c};
  const c=mk(0),s=mk(1);return{c,s,url:c.toDataURL(),surl:s.toDataURL()};
 }
+// 依組員提供的魚類照片調整外觀（體型微調 so，含鰭往後斜的角度 rake、顏色 c、尾鰭色 tc、花紋 pat、橫帶數 nb、眼睛顏色 er、過眼斜帶 eb）
+const LOOK={
+ abudefduf:{so:{h:.48,pk:.42,p:.65,tailH:.34,dors:[.3,.78,.1]},c:['#d2e294','#e8f0f8','#c8d6e6'],pat:'bars',nb:5,er:'#e6dc6a'},
+ umazura:{so:{h:.34,pk:.55,p:.7,tail:'round',tailH:.26,dors:[.42,.8,.07],anal:[.38,.8,.08]},c:['#8c9294','#bcc0ba','#e2c27a'],tc:'#8e8e88',pat:'spots',er:'#e8e0a8'},
+ kuromo:{c:['#1c2a2b','#5e5a34','#1a2323'],pat:''},
+ sawara:{so:{h:.2,pk:.35,p:.8,tailH:.36,dors:[.18,.36,.1],d2:[.56,.63,.08],anal:[.58,.65,.07],finlets:true,rake:.8},c:['#3e5f80','#e8eef2','#a4aeb6'],pat:'spots'},
+ saba:{so:{h:.24,pk:.38,p:.8,tailH:.36,dors:[.25,.38,.12],d2:[.6,.66,.08],anal:[.6,.66,.07],finlets:true,rake:.8},c:['#2f4a46','#e6e8e4','#c0aa70'],tc:'#b09858',pat:'waves'},
+ kanpachi:{so:{h:.3,pk:.4,p:.85,tailH:.42,dors:[.25,.32,.06],d2:[.36,.7,.1],anal:[.55,.72,.09]},c:['#5c5e58','#e6e6de','#d8b848'],tc:'#7a4632',pat:'stripesH',eb:true,er:'#e8c040'},
+ aigo:{so:{h:.38,pk:.4,p:.7,dors:[.22,.74,.16],spiny:1,anal:[.5,.76,.1]},c:['#6e5c48','#cfc6b4','#cdbb8a'],tc:'#cbb676',pat:'blot',bd:4,spc:'#56463a'},
+ maruaji:{dc:'#7a9090',so:{h:.24,pk:.38,dors:[.25,.38,.12],d2:[.48,.72,.06],anal:[.55,.72,.05]},c:['#3c6668','#e4eaea','#c2b46e'],tc:'#c8b44e',pat:'',bands:[[-.06,.04,'#9eaaa6']]},
+ nibe:{dc:'#8a8a84',so:{h:.3,pk:.3,p:.8,tail:'round',tailH:.24,dors:[.2,.34,.17],d2:[.38,.72,.07],spiny:1},c:['#86867e','#e8e6e0','#e6cc6a'],tc:'#8a8476',pat:'',bands:[[-.08,.08,'#efede6']]},
+ otolithes:{dc:'#a8a49c',so:{h:.27,pk:.35,p:.85,tail:'round',tailH:.24,dors:[.2,.32,.15],d2:[.36,.72,.06],spiny:1},c:['#9a9a92','#eceae2','#d8c88c'],tc:'#d6b45a',pat:''},
+ tachiuo:{so:{h:.11,dors:[.08,.95,.06]},c:['#b4c0c8','#eef2f4','#d8dee2'],pat:''},
+ arius:{so:{rake:.9,dors:[.2,.32,.24]},c:['#485462','#dfe2e6','#8a96a0'],tc:'#a8b0b8',pat:''},
+ shigou:{so:{dors:[.15,.72,.2],spiny:1,tailH:.21,tail:'round'},c:['#c0502a','#f2c4a2','#e07040'],tc:'#e07448',pat:'blot',bd:3,spc:'#8a2a1a',pc:'#e88050'},
+ ishidai:{so:{h:.44,dors:[.24,.5,.12],spiny:1,d2:[.5,.8,.17],anal:[.55,.8,.12],rake:.5},c:['#6a6a66','#aeaca6','#3a3a3a'],tc:'#4a4a48',pat:'bars',nb:7},
+ suzuki:{so:{h:.3,pk:.35,dors:[.22,.4,.15],d2:[.45,.65,.1],spiny:1,anal:[.55,.66,.08]},c:['#4a5660','#eef0f0','#5a6670'],tc:'#3a4650',pat:'spots'},
+ hedai:{dc:'#a8aeb4',so:{h:.44,dors:[.28,.7,.15],spiny:1,pelv:.34,anal:[.55,.72,.1]},c:['#a8aeb4','#eceef0','#e8c040'],tc:'#d8c868',pat:'',bands:[[-.56,-.5,'#c8b478'],[-.3,-.24,'#c8b478'],[-.04,.02,'#c8b478'],[.22,.28,'#d0c088']]},
+ shiroguchi:{so:{h:.32,pk:.33,p:.8,tail:'spear',tailH:.21,ped:.4,dors:[.2,.36,.16],d2:[.38,.72,.08],spiny:1},c:['#8a8878','#e6e2d6','#e6dcae'],tc:'#ece2b8',pat:'',gs:'#2a2a24'},
+ kibire:{dc:'#8a9094',so:{h:.42,pelv:.34,dors:[.28,.72,.16],spiny:1},c:['#8e9498','#e8eaea','#f0c020'],tc:'#8a9094',tlo:'#f0c020',pat:''},
+ kiguchi:{so:{h:.3,pk:.33,tail:'round',tailH:.26,dors:[.2,.34,.13],d2:[.36,.72,.07]},c:['#7a6a48','#e2c878','#cebc84'],tc:'#c8b47c',pat:''},
+ kisu:{so:{h:.2,pk:.42,p:.85,dors:[.22,.36,.13],d2:[.4,.74,.08],tail:'emarg',tailH:.26,anal:[.45,.74,.05]},c:['#ae9e6c','#eceade','#d8d0b0'],tc:'#cfc6a6',pat:''},
+ tsubame:{dc:'#7a8690',so:{h:.27,pk:.35,dors:[.25,.34,.18],d2:[.55,.62,.15],anal:[.55,.65,.1],tailH:.46,rake:.8,pelv:.36},c:['#6e7a84','#e4e8ec','#5a626c'],tc:'#5c6872',pc:'#2a2e34',fil:'#c8ccd0',pat:''},
+ taiwankurodai:{so:{h:.42,dors:[.28,.72,.16],spiny:1},c:['#727a82','#d8dce0','#4a5058'],tc:'#565e66',pc:'#c88070',pat:''},
+ takasago:{dc:'#e8c0a8',so:{h:.27,dors:[.25,.68,.14],spiny:1},c:['#963a40','#f0b4aa','#f0c8b0'],tc:'#eab494',tt:'#7a2020',pat:'',bands:[[-.4,-.32,'#c8b060']]},
+ kamasu:{so:{h:.17,pk:.4,dors:[.36,.42,.12],d2:[.66,.72,.1],anal:[.66,.72,.07],pk:.5},c:['#868e86','#e8eae6','#a8b0a0'],tc:'#a4ac9c',pat:'stripesV'},
+ sanyo:{so:{h:.4,tail:'round',tailH:.34,dors:[.25,.75,.08]},c:['#6a8a4a','#c8c890','#b86858'],tc:'#a86050',pat:'vlines',fc:'#c88050',spc:'#c88050'},
+ isaki:{so:{h:.38,dors:[.22,.7,.17],spiny:1},c:['#7a8088','#e8eaec','#8a9098'],tc:'#8a9098',pat:'dash',spc:'#2a2e34',dr:[-.72,-.5,-.28]},
+ taimai:{so:{tailH:.24},c:['#8a6a4a','#dccaa8','#6a4a30'],tc:'#8a6a4a',tsc:'#3a2418',pat:'blot',bd:2,spc:'#3a2418'},
+ kotohiki:{dc:'#c8b880',so:{dors:[.28,.72,.16],spiny:1},c:['#b0a880','#eeeadc','#2a2a24'],tc:'#e8d8a0',tstr:'#2a2a24',pc:'#e0c060',pat:'lines'},
+ aigo2:{so:{h:.38,pk:.4,p:.7,dors:[.22,.72,.16],spiny:1,anal:[.5,.76,.1]},c:['#8a8058','#c8c098','#d8c890'],tc:'#d8c890',pat:'maze',spc:'#5a5030'},
+ kurodai:{so:{h:.48,dors:[.28,.72,.16],spiny:1},c:['#5a6068','#c8ccd0','#3a4048'],tc:'#4a5058',pat:''},
+ kinsen:{so:{h:.52,pk:.42,p:.38,pf:1.4,dors:[.2,.45,.15],spiny:1,d2:[.48,.74,.16],anal:[.48,.74,.15],tail:'round',tailH:.32},c:['#7a8058','#e8e8d8','#c8c070'],tc:'#c8c070',pat:'blot',bd:3,spc:'#2a2a20'},
+ gomafuedai:{dc:'#7a6050',so:{h:.38,dors:[.22,.72,.16],spiny:1},c:['#6a5a48','#a89880','#7a6050'],tc:'#6a5a48',pc:'#e09060',pat:''},
+ aobudai:{so:{tail:'lunate',tailH:.38,pk:.46,p:.6},c:['#c89040','#d8b860','#3aa0a8'],tc:'#3a9aa0',pat:'dots'},
+ hiiragi:{so:{h:.55,pk:.42,p:1.35,dors:[.26,.8,.26],dpow:2.2,rake:.6,tail:'fork',tailH:.42},c:['#a8b0b0','#eef0f0','#d8d8a0'],tc:'#d8d8b0',pat:''},
+ ikekatsuo:{dc:'#5a6a80',so:{h:.36,pk:.38,dors:[.22,.38,.04],d2:[.5,.75,.12],anal:[.55,.75,.1],rake:.8},c:['#3a4a60','#eef0f2','#c8c8b0'],tc:'#3a4a60',pat:'',rows:[{n:5,r:.12,x0:.24,x1:.64,s:1.5,col:'#56667e'}]},
+ suma:{so:{d2:[.55,.62,.06],anal:[.58,.64,.05],finlets:true},c:['#1e2c48','#e8ecf0','#3a4a60'],tc:'#2a3a50',pat:'waves',rows:[{n:3,r:.45,x0:.22,x1:.36,s:1,col:'#111111'}]},
+ akame:{mu:true,so:{h:.36,pk:.35,tail:'round',tailH:.28,dors:[.2,.38,.2],d2:[.45,.65,.14],spiny:1,rake:.8,anal:[.55,.68,.12]},c:['#4a5048','#dcdcd0','#6a5a48'],tc:'#3a3028',er:'#e8c040',pat:''},
+ tachi2:{so:{h:.11,dors:[.08,.95,.06]},c:['#c0ccd4','#f0f4f6','#e0d070'],er:'#e8d040',pat:''},
+ kurodai3:{so:{h:.48,dors:[.28,.72,.16],spiny:1},c:['#7a8088','#d8dce0','#6a7078'],tc:'#6a7078',pat:''},
+ tamakai:{jaw:true,so:{rake:.8,spiny:1,dors:[.18,.76,.12]},c:['#5a5a3a','#a8a880','#8a8050'],tc:'#6a6a40',pat:'blot',bd:4,spc:'#c8c8a0'},
+ nizadai:{so:{dors:[.16,.98,.12],anal:[.45,.97,.11],tail:'emarg',tailH:.4},c:['#6a5440','#8a7050','#c89a30'],tc:'#3a5a8a',tsc:'#1a2a40',eb:true,ebc:'#e8c040',ps:'#ffffff',pc:'#e0c040',pat:'',er:'#3a8ac0'},
+ datsu:{so:{rake:.8},c:['#3a6a8a','#e8eef2','#5a7a90'],pat:''},
+ sugi:{so:{h:.24,pk:.3,p:.85,dors:[.3,.48,.05],d2:[.5,.72,.12],anal:[.55,.72,.1],tail:'emarg',tailH:.3},c:['#5a3a30','#e8e0d8','#6a4a3a'],tc:'#5a3a30',pat:'',bands:[[-.18,-.02,'#f0ece4'],[.02,.24,'#3a2a24']]},
+ shiira:{c:['#3a4a6a','#c8c8a8','#3a4a6a'],tc:'#5a6a7a',pat:''},
+ gt:{ebig:true,so:{h:.44,pk:.38,dors:[.22,.3,.1],d2:[.38,.72,.16],anal:[.5,.72,.13],rake:.6},c:['#7a8078','#dcdcd0','#c8c090'],tc:'#c8b870',pat:''},
+ kosaba:{dc:'#3a4048',so:{h:.42,pk:.4,dors:[.4,.5,.42],anal:[.45,.55,.36],rake:1.7,tailH:.5},c:['#6a7480','#e8eaec','#3a4048'],tc:'#4a5058',pat:'',rows:[{n:5,r:-.05,x0:.3,x1:.6,s:.6,col:'#111111'}]},
+ hanaguro:{so:{h:.44,dors:[.25,.75,.17],spiny:1},c:['#3a3a38','#8a7a60','#e8c020'],tc:'#e8c020',pat:'speck',spc:'#e8e8e0',fc:'#3a7ac0'}};
+FISH.forEach(f=>Object.assign(f,LOOK[f.id]||{}));
 const SPR={};FISH.forEach((f,i)=>{f.no=i+1;SPR[f.id]=buildSprite(f)});
 
 /* ---------- save data ---------- */
@@ -405,7 +477,7 @@ function drawFish(t){const s=G.spot,H0=78;
 }
 function drawMeter(t){const x=284,y=16,h=148;R(x-2,y-2,24,h+4,'#06131e');R(x,y,20,h,'#0e2a3e');
  R(x,G.zy,20,G.zh,'rgba(95,209,122,.75)');R(x,G.zy,20,1,'#c8ffd4');R(x,G.zy+G.zh-1,20,1,'#c8ffd4');
- X.drawImage(SPR[G.fish.id].s,0,0,48,30,x+1,G.fy-6,18,11);
+ X.drawImage(SPR[G.fish.id].s,0,0,48,36,x+1,G.fy-7,18,13);
  R(306,y-2,10,h+4,'#06131e');R(308,y,6,h,'#0e2a3e');const ph=Math.round(h*G.prog);R(308,y+h-ph,6,ph,G.prog>.7?'#5fd17a':'#ff7a3d')}
 
 /* ---------- game logic ---------- */
