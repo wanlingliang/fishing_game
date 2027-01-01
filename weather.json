@@ -1,41 +1,41 @@
 {
  "source": "中央氣象署 現在天氣觀測報告 O-A0003-001",
- "updated": "2027-01-01T08:34+08:00",
+ "updated": "2027-01-01T16:19+08:00",
  "spots": {
   "ne": {
    "station": "基隆",
    "weather": "陰",
-   "precip": null,
-   "temp": null,
-   "time": "2027-01-01T08:20:00+08:00"
+   "precip": 1.5,
+   "temp": 12.3,
+   "time": "2027-01-01T16:00:00+08:00"
   },
   "w": {
    "station": "臺中",
-   "weather": "多雲",
-   "precip": null,
-   "temp": null,
-   "time": "2027-01-01T08:20:00+08:00"
+   "weather": "陰",
+   "precip": 0.0,
+   "temp": 16.0,
+   "time": "2027-01-01T16:00:00+08:00"
   },
   "p": {
    "station": "澎湖",
    "weather": "陰",
-   "precip": null,
-   "temp": null,
-   "time": "2027-01-01T08:20:00+08:00"
+   "precip": 0.0,
+   "temp": 16.0,
+   "time": "2027-01-01T16:00:00+08:00"
   },
   "s": {
    "station": "高雄",
-   "weather": "陰",
-   "precip": null,
-   "temp": null,
-   "time": "2027-01-01T08:20:00+08:00"
+   "weather": "多雲",
+   "precip": 0.0,
+   "temp": 22.7,
+   "time": "2027-01-01T16:00:00+08:00"
   },
   "e": {
    "station": "花蓮",
    "weather": "陰",
-   "precip": null,
-   "temp": null,
-   "time": "2027-01-01T08:20:00+08:00"
+   "precip": 2.0,
+   "temp": 15.7,
+   "time": "2027-01-01T16:00:00+08:00"
   }
  }
 }
